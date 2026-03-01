@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reaction Time Tester</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <!-- ── SCREEN: Idle ──────────────────────────────── -->
+    <div id="screen-idle" class="screen active">
+        <div class="idle-glow"></div>
+        <h1>🧠 Reaction Time Tester</h1>
+        <p class="subtitle">How fast can your brain react to different signals?</p>
+        <p id="participant-count" class="count">🧪 0 participants tested</p>
+        <div class="prompt-box">
+            <div class="big-button-icon">🔴</div>
+            <p class="prompt-text">Press the red button to begin!</p>
+        </div>
+    </div>
+
+    <!-- ── SCREEN: Demographics Form ─────────────────── -->
+    <div id="screen-demographics" class="screen">
+        <h2>👋 First, a little about you...</h2>
+
+        <div class="form-container">
+            <div class="form-group">
+                <label for="input-age">🎂 How old are you?</label>
+                <input type="number" id="input-age" min="4" max="120" placeholder="Enter your age">
+            </div>
+
+            <div class="form-group">
+                <label>🙋 Are you a...</label>
+                <div class="radio-group">
+                    <label class="radio-card">
+                        <input type="radio" name="gender" value="boy">
+                        <span class="radio-label">👦 Boy</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="gender" value="girl">
+                        <span class="radio-label">👧 Girl</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="gender" value="other">
+                        <span class="radio-label">🌟 Other</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>✍️ Which hand do you write with?</label>
+                <div class="radio-group">
+                    <label class="radio-card">
+                        <input type="radio" name="handedness" value="left">
+                        <span class="radio-label">🤚 Left</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="handedness" value="right">
+                        <span class="radio-label">✋ Right</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>👓 Do you wear glasses or contacts?</label>
+                <div class="radio-group">
+                    <label class="radio-card">
+                        <input type="radio" name="glasses" value="yes">
+                        <span class="radio-label">🤓 Yes</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="glasses" value="no">
+                        <span class="radio-label">😎 No</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>👁️ What color are your eyes?</label>
+                <div class="radio-group eye-color-grid">
+                    <label class="radio-card">
+                        <input type="radio" name="eye_color" value="brown">
+                        <span class="radio-label">🟤 Brown</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="eye_color" value="blue">
+                        <span class="radio-label">🔵 Blue</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="eye_color" value="green">
+                        <span class="radio-label">🟢 Green</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="eye_color" value="grey">
+                        <span class="radio-label">⚪ Grey</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="eye_color" value="hazel">
+                        <span class="radio-label">🟡 Hazel</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="eye_color" value="other">
+                        <span class="radio-label">🌈 Other</span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="form-error" class="form-error"></div>
+
+            <button id="btn-start-test" class="btn-primary" onclick="submitDemographics()">
+                🚀 Start the Test!
+            </button>
+        </div>
+
+        <div id="form-abandon-timer" class="abandon-timer"></div>
+    </div>
+
+    <!-- ── SCREEN: Countdown ─────────────────────────── -->
+    <div id="screen-countdown" class="screen">
+        <h2>⚡ Get Ready!</h2>
+        <p class="subtitle" id="countdown-instruction"></p>
+        <div id="countdown-number" class="countdown-display">3</div>
+    </div>
+
+    <!-- ── SCREEN: Trial (signal area) ───────────────── -->
+    <div id="screen-trial" class="screen">
+        <div id="trial-header">
+            <span id="trial-counter">Trial 1 of 9</span>
+            <span id="trial-type-badge" class="badge"></span>
+        </div>
+        <div id="signal-area">
+            <p id="signal-text"></p>
+        </div>
+        <div id="trial-feedback"></div>
+        <div id="trial-controls">
+            <button class="btn-control btn-restart" onclick="startOverTrials()">🔄 Start Over</button>
+            <button class="btn-control btn-exit" onclick="exitTest()">✖ Exit Test</button>
+        </div>
+        <div id="trial-abandon-timer" class="abandon-timer"></div>
+    </div>
+
+    <!-- ── SCREEN: Results ───────────────────────────── -->
+    <div id="screen-results" class="screen">
+        <h2>🏁 Your Results!</h2>
+        <div id="results-container">
+            <div class="result-card" id="result-visual">
+                <div class="result-icon">👁️</div>
+                <div class="result-label">Visual</div>
+                <div class="result-value" id="result-visual-ms">--</div>
+                <div class="result-unit">ms avg</div>
+            </div>
+            <div class="result-card" id="result-audible">
+                <div class="result-icon">🔊</div>
+                <div class="result-label">Audible</div>
+                <div class="result-value" id="result-audible-ms">--</div>
+                <div class="result-unit">ms avg</div>
+            </div>
+            <div class="result-card" id="result-combined">
+                <div class="result-icon">🧠</div>
+                <div class="result-label">Both</div>
+                <div class="result-value" id="result-combined-ms">--</div>
+                <div class="result-unit">ms avg</div>
+            </div>
+        </div>
+        <p id="results-best" class="results-best"></p>
+        <p class="results-footer">⏱️ Returning to home screen...</p>
+    </div>
+
+    <!-- ── Toast container ───────────────────────────── -->
+    <div id="toast-container"></div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

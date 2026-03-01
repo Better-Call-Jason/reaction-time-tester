@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📊 Reaction Time Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            padding: 1.5rem;
+            min-height: 100vh;
+            overflow-x: hidden;
+            font-size: 16px;
+        }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .dashboard-header h1 {
+            font-size: clamp(1.4rem, 3vw, 2rem);
+            background: linear-gradient(135deg, #64ffda, #00bfff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+        .btn {
+            padding: 8px 16px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .btn-primary { background: linear-gradient(135deg, #64ffda, #00d4aa); color: #0a192f; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(100, 255, 218, 0.2); }
+        .btn-secondary { background: #233554; color: #8892b0; border: 1px solid #0f346055; }
+        .btn-secondary:hover { background: #2a4066; color: #ccd6f6; }
+
+        .shortcut-hint {
+            font-size: 0.7rem;
+            color: #555;
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+
+        .shortcut-hint kbd {
+            background: #233554;
+            padding: 1px 5px;
+            border-radius: 3px;
+            font-size: 0.65rem;
+            border: 1px solid #0f346055;
+        }
+
+        /* ── Stat Cards ──────────────────────────── */
+        .stat-cards {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .stat-card {
+            background: linear-gradient(145deg, #16213e, #1a2744);
+            border: 1px solid #0f3460;
+            border-radius: 12px;
+            padding: 1rem 0.5rem;
+            text-align: center;
+        }
+
+        .stat-card .stat-icon { font-size: 1.2rem; margin-bottom: 0.2rem; }
+        .stat-card .stat-value { font-size: clamp(1.4rem, 2.5vw, 2rem); font-weight: 700; color: #64ffda; }
+        .stat-card .stat-label { font-size: 0.75rem; color: #8892b0; margin-top: 0.15rem; }
+        .stat-card .stat-sub { font-size: 0.65rem; color: #555; }
+
+        /* ── Charts ──────────────────────────────── */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .chart-card {
+            background: linear-gradient(145deg, #16213e, #1a2744);
+            border: 1px solid #0f3460;
+            border-radius: 12px;
+            padding: 1rem;
+            min-width: 0; /* prevents grid blowout */
+        }
+
+        .chart-card h3 {
+            font-size: 0.9rem;
+            margin-bottom: 0.75rem;
+            color: #ccd6f6;
+        }
+
+        .chart-card.full-width { grid-column: 1 / -1; }
+
+        canvas { max-height: 280px; width: 100% !important; }
+
+        /* ── Data Table ──────────────────────────── */
+        .table-card {
+            background: linear-gradient(145deg, #16213e, #1a2744);
+            border: 1px solid #0f3460;
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1.25rem;
+            overflow-x: auto;
+        }
+
+        .table-card h3 {
+            font-size: 0.9rem;
+            margin-bottom: 0.75rem;
+            color: #ccd6f6;
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+
+        th {
+            text-align: left;
+            padding: 8px 8px;
+            background: #0f3460;
+            color: #8892b0;
+            font-weight: 600;
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+            font-size: 0.75rem;
+        }
+
+        td {
+            padding: 7px 8px;
+            border-bottom: 1px solid #0f346044;
+            color: #ccd6f6;
+            white-space: nowrap;
+        }
+
+        tr:hover td { background: #1a2744; }
+        .fastest { color: #64ffda; font-weight: 700; }
+
+        .empty-state {
+            text-align: center;
+            padding: 2rem;
+            color: #555;
+            font-size: 1rem;
+        }
+
+        /* ── Leaderboard ─────────────────────────── */
+        .leaderboard-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .leaderboard-card {
+            background: linear-gradient(145deg, #16213e, #1a2744);
+            border: 1px solid #0f3460;
+            border-radius: 12px;
+            padding: 1rem;
+        }
+
+        .leaderboard-card h3 {
+            font-size: 0.85rem;
+            margin-bottom: 0.75rem;
+            color: #ccd6f6;
+        }
+
+        .lb-entry {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 0;
+            border-bottom: 1px solid #0f346033;
+            font-size: 0.8rem;
+        }
+
+        .lb-rank { color: #8892b0; width: 28px; font-weight: 600; }
+        .lb-info { flex: 1; color: #ccd6f6; margin-left: 6px; }
+        .lb-time { color: #64ffda; font-weight: 700; }
+
+        .lb-entry:first-child .lb-rank { color: #ffd700; }
+        .lb-entry:nth-child(2) .lb-rank { color: #c0c0c0; }
+        .lb-entry:nth-child(3) .lb-rank { color: #cd7f32; }
+
+        /* ── Responsive ──────────────────────────── */
+        @media (max-width: 900px) {
+            .charts-grid { grid-template-columns: 1fr; }
+            .leaderboard-grid { grid-template-columns: 1fr; }
+            .stat-cards { grid-template-columns: repeat(3, 1fr); }
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 0.75rem; }
+            .stat-cards { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-header">
+        <h1>📊 Reaction Time Dashboard</h1>
+        <div class="header-actions">
+            <a href="/" class="btn btn-secondary">🧠 Tester</a>
+            <a href="/api/export/csv" class="btn btn-primary">📥 CSV</a>
+            <button class="btn btn-secondary" onclick="loadAll()">🔄 Refresh</button>
+        </div>
+    </div>
+
+    <div class="shortcut-hint">
+        <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> toggle tester ↔ dashboard
+    </div>
+
+    <div class="stat-cards">
+        <div class="stat-card">
+            <div class="stat-icon">🧪</div>
+            <div class="stat-value" id="total-participants">--</div>
+            <div class="stat-label">Participants</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🎯</div>
+            <div class="stat-value" id="total-trials">--</div>
+            <div class="stat-label">Trials</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">👁️</div>
+            <div class="stat-value" id="avg-visual">--</div>
+            <div class="stat-label">Visual</div>
+            <div class="stat-sub">ms avg</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🔊</div>
+            <div class="stat-value" id="avg-audible">--</div>
+            <div class="stat-label">Audible</div>
+            <div class="stat-sub">ms avg</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🧠</div>
+            <div class="stat-value" id="avg-combined">--</div>
+            <div class="stat-label">Both</div>
+            <div class="stat-sub">ms avg</div>
+        </div>
+    </div>
+
+    <div class="charts-grid">
+        <div class="chart-card">
+            <h3>📊 Avg by Signal Type</h3>
+            <canvas id="chart-signal-type"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>📈 Reaction Time vs Age</h3>
+            <canvas id="chart-age-scatter"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>✍️ By Handedness</h3>
+            <canvas id="chart-handedness"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>🙋 By Gender</h3>
+            <canvas id="chart-gender"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>👁️ By Eye Color</h3>
+            <canvas id="chart-eye-color"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>👓 Glasses vs No Glasses</h3>
+            <canvas id="chart-glasses"></canvas>
+        </div>
+        <div class="chart-card full-width">
+            <h3>📉 Reaction Time Distribution</h3>
+            <canvas id="chart-distribution"></canvas>
+        </div>
+    </div>
+
+    <div class="leaderboard-grid">
+        <div class="leaderboard-card">
+            <h3>🏆 Fastest — 👁️ Visual</h3>
+            <div id="lb-visual"></div>
+        </div>
+        <div class="leaderboard-card">
+            <h3>🏆 Fastest — 🔊 Audible</h3>
+            <div id="lb-audible"></div>
+        </div>
+        <div class="leaderboard-card">
+            <h3>🏆 Fastest — 🧠 Both</h3>
+            <div id="lb-combined"></div>
+        </div>
+    </div>
+
+    <div class="table-card">
+        <h3>📋 All Participants</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Age</th>
+                    <th>Gender</th>
+                    <th>Hand</th>
+                    <th>Glasses</th>
+                    <th>Eyes</th>
+                    <th>👁️ Visual</th>
+                    <th>🔊 Audio</th>
+                    <th>🧠 Both</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody id="participants-tbody"></tbody>
+        </table>
+    </div>
+
+<script>
+let charts = {};
+
+const COLORS = {
+    visual:   { bg: 'rgba(0, 255, 65, 0.7)',   border: '#00ff41' },
+    audible:  { bg: 'rgba(255, 165, 0, 0.7)',   border: '#ffa500' },
+    combined: { bg: 'rgba(0, 191, 255, 0.7)',   border: '#00bfff' },
+};
+
+Chart.defaults.color = '#8892b0';
+Chart.defaults.borderColor = '#0f346055';
+Chart.defaults.font.size = 11;
+
+document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && e.key === 'A') { e.preventDefault(); window.location.href = '/'; }
+});
+
+async function loadAll() {
+    const [stats, demographics, leaderboard] = await Promise.all([
+        fetch('/api/stats').then(r => r.json()),
+        fetch('/api/demographics').then(r => r.json()),
+        fetch('/api/leaderboard').then(r => r.json()),
+    ]);
+    updateStatCards(stats, demographics);
+    renderSignalTypeChart(stats);
+    renderAgeScatter(demographics);
+    renderHandednessChart(demographics);
+    renderGenderChart(demographics);
+    renderEyeColorChart(demographics);
+    renderGlassesChart(demographics);
+    renderDistribution(demographics);
+    renderLeaderboards(leaderboard);
+    renderTable(demographics);
+}
+
+function updateStatCards(stats, demographics) {
+    document.getElementById('total-participants').textContent = demographics.length;
+    let totalTrials = 0;
+    const avgMap = {};
+    stats.forEach(s => { totalTrials += s.trial_count; avgMap[s.signal_type] = s.avg_ms; });
+    document.getElementById('total-trials').textContent = totalTrials;
+    document.getElementById('avg-visual').textContent = avgMap.visual ? avgMap.visual.toFixed(0) : '--';
+    document.getElementById('avg-audible').textContent = avgMap.audible ? avgMap.audible.toFixed(0) : '--';
+    document.getElementById('avg-combined').textContent = avgMap.combined ? avgMap.combined.toFixed(0) : '--';
+}
+
+function renderSignalTypeChart(stats) {
+    destroyChart('chart-signal-type');
+    const labels = [], data = [], bgColors = [], borderColors = [];
+    stats.forEach(s => {
+        labels.push(capitalize(s.signal_type));
+        data.push(s.avg_ms);
+        bgColors.push(COLORS[s.signal_type].bg);
+        borderColors.push(COLORS[s.signal_type].border);
+    });
+    charts['chart-signal-type'] = new Chart(document.getElementById('chart-signal-type'), {
+        type: 'bar',
+        data: { labels, datasets: [{ label: 'Avg (ms)', data, backgroundColor: bgColors, borderColor: borderColors, borderWidth: 2, borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'ms' } } } }
+    });
+}
+
+function renderAgeScatter(demographics) {
+    destroyChart('chart-age-scatter');
+    const datasets = {};
+    ['visual', 'audible', 'combined'].forEach(type => {
+        datasets[type] = { label: capitalize(type), data: [], backgroundColor: COLORS[type].bg, borderColor: COLORS[type].border, borderWidth: 1, pointRadius: 5, pointHoverRadius: 7 };
+    });
+    demographics.forEach(p => {
+        if (p.avg_visual_ms) datasets.visual.data.push({ x: p.age, y: p.avg_visual_ms });
+        if (p.avg_audible_ms) datasets.audible.data.push({ x: p.age, y: p.avg_audible_ms });
+        if (p.avg_combined_ms) datasets.combined.data.push({ x: p.age, y: p.avg_combined_ms });
+    });
+    charts['chart-age-scatter'] = new Chart(document.getElementById('chart-age-scatter'), {
+        type: 'scatter',
+        data: { datasets: Object.values(datasets) },
+        options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { boxWidth: 10 } } }, scales: { x: { title: { display: true, text: 'Age' } }, y: { title: { display: true, text: 'ms' }, beginAtZero: true } } }
+    });
+}
+
+function renderGroupedBarChart(canvasId, demographics, groupKey) {
+    destroyChart(canvasId);
+    const groups = groupBy(demographics, groupKey);
+    const labels = Object.keys(groups).filter(k => k && k !== 'null' && k !== 'undefined' && k !== 'unknown');
+    const signalTypes = ['visual', 'audible', 'combined'];
+    const datasets = signalTypes.map(type => ({
+        label: capitalize(type),
+        data: labels.map(g => {
+            const key = `avg_${type}_ms`;
+            const vals = groups[g].filter(p => p[key]).map(p => p[key]);
+            return vals.length ? +(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : 0;
+        }),
+        backgroundColor: COLORS[type].bg, borderColor: COLORS[type].border, borderWidth: 2, borderRadius: 4,
+    }));
+    charts[canvasId] = new Chart(document.getElementById(canvasId), {
+        type: 'bar',
+        data: { labels: labels.map(capitalize), datasets },
+        options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { boxWidth: 10 } } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'ms' } } } }
+    });
+}
+
+function renderHandednessChart(d) { renderGroupedBarChart('chart-handedness', d, 'handedness'); }
+function renderGenderChart(d) { renderGroupedBarChart('chart-gender', d, 'gender'); }
+function renderEyeColorChart(d) { renderGroupedBarChart('chart-eye-color', d, 'eye_color'); }
+function renderGlassesChart(d) { renderGroupedBarChart('chart-glasses', d, 'glasses'); }
+
+function renderDistribution(demographics) {
+    destroyChart('chart-distribution');
+    const allTimes = { visual: [], audible: [], combined: [] };
+    demographics.forEach(p => {
+        if (p.avg_visual_ms) allTimes.visual.push(p.avg_visual_ms);
+        if (p.avg_audible_ms) allTimes.audible.push(p.avg_audible_ms);
+        if (p.avg_combined_ms) allTimes.combined.push(p.avg_combined_ms);
+    });
+    const binEdges = [0, 100, 150, 200, 250, 300, 350, 400, 500, 600, 1000];
+    const binLabels = binEdges.slice(0, -1).map((e, i) => i === binEdges.length - 2 ? `${e}+` : `${e}-${binEdges[i + 1]}`);
+    function histogram(values) {
+        const counts = new Array(binEdges.length - 1).fill(0);
+        values.forEach(v => { for (let i = 0; i < binEdges.length - 1; i++) { if (v >= binEdges[i] && v < binEdges[i + 1]) { counts[i]++; break; } } });
+        return counts;
+    }
+    const datasets = ['visual', 'audible', 'combined'].map(type => ({
+        label: capitalize(type), data: histogram(allTimes[type]),
+        backgroundColor: COLORS[type].bg, borderColor: COLORS[type].border, borderWidth: 2, borderRadius: 4,
+    }));
+    charts['chart-distribution'] = new Chart(document.getElementById('chart-distribution'), {
+        type: 'bar',
+        data: { labels: binLabels, datasets },
+        options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { boxWidth: 10 } } }, scales: { x: { title: { display: true, text: 'ms range' } }, y: { beginAtZero: true, title: { display: true, text: 'Count' }, ticks: { stepSize: 1 } } } }
+    });
+}
+
+function renderLeaderboards(data) {
+    const genderEmoji = { boy: '👦', girl: '👧', other: '🌟', male: '👦', female: '👧' };
+    ['visual', 'audible', 'combined'].forEach(type => {
+        const container = document.getElementById(`lb-${type}`);
+        const entries = data[type] || [];
+        if (entries.length === 0) { container.innerHTML = '<div class="empty-state">No data yet</div>'; return; }
+        container.innerHTML = entries.map((e, i) => {
+            const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+            const emoji = genderEmoji[e.gender] || '🧑';
+            return `<div class="lb-entry"><span class="lb-rank">${medal}</span><span class="lb-info">${emoji} Age ${e.age}</span><span class="lb-time">${e.reaction_time_ms.toFixed(0)} ms</span></div>`;
+        }).join('');
+    });
+}
+
+function renderTable(demographics) {
+    const tbody = document.getElementById('participants-tbody');
+    const genderEmoji = { boy: '👦', girl: '👧', other: '🌟', male: '👦', female: '👧' };
+    const eyeEmoji = { brown: '🟤', blue: '🔵', green: '🟢', hazel: '🟡', grey: '⚪', other: '🌈' };
+
+    if (demographics.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" class="empty-state">🧪 No participants yet</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = demographics.map(p => {
+        const times = [
+            { type: 'visual', ms: p.avg_visual_ms },
+            { type: 'audible', ms: p.avg_audible_ms },
+            { type: 'combined', ms: p.avg_combined_ms },
+        ].filter(t => t.ms);
+        const fastest = times.length ? times.reduce((a, b) => a.ms < b.ms ? a : b).type : null;
+        return `<tr>
+            <td>${p.id}</td>
+            <td>${p.age}</td>
+            <td>${genderEmoji[p.gender] || ''} ${capitalize(p.gender)}</td>
+            <td>${p.handedness === 'left' ? '🤚' : '✋'} ${capitalize(p.handedness)}</td>
+            <td>${p.glasses === 'yes' ? '🤓' : '😎'}</td>
+            <td>${eyeEmoji[p.eye_color] || '👁️'} ${capitalize(p.eye_color || '?')}</td>
+            <td class="${fastest === 'visual' ? 'fastest' : ''}">${p.avg_visual_ms ? p.avg_visual_ms.toFixed(0) : '--'}</td>
+            <td class="${fastest === 'audible' ? 'fastest' : ''}">${p.avg_audible_ms ? p.avg_audible_ms.toFixed(0) : '--'}</td>
+            <td class="${fastest === 'combined' ? 'fastest' : ''}">${p.avg_combined_ms ? p.avg_combined_ms.toFixed(0) : '--'}</td>
+            <td>${new Date(p.created_at).toLocaleDateString('en-US', {month:'short', day:'numeric'})}</td>
+        </tr>`;
+    }).join('');
+}
+
+function groupBy(arr, key) { return arr.reduce((acc, item) => { const k = item[key]; if (!acc[k]) acc[k] = []; acc[k].push(item); return acc; }, {}); }
+function capitalize(str) { return str ? str.charAt(0).toUpperCase() + str.slice(1) : ''; }
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+document.addEventListener('DOMContentLoaded', loadAll);
+setInterval(loadAll, 30000);
+</script>
+</body>
+</html>
